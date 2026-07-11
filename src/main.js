@@ -2,6 +2,7 @@ import { state as noiseState } from './noise.js';
 import { CHUNK, WATER, terrainHeight } from './terrain.js';
 import { buildChunk, updateChunks, disposeAllChunks, chunks } from './chunks.js';
 import { createSky } from './sky.js';
+import { windUniform } from './materials.js';
 import { updateAnimals, updateFish, updateButterflies } from './animals.js';
 import {
   EYE, walker, view, isCoarsePointer, setupKeyboardMouse, setupTouch, stepWalker,
@@ -81,6 +82,7 @@ function animate() {
 
   stepWalker(dt);
   updateChunks(scene, walker);
+  windUniform.value = t;
 
   // Wade, don't sink, when crossing water
   const groundY = Math.max(terrainHeight(walker.x, walker.z), WATER - 0.9) + EYE;

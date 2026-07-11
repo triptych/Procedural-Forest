@@ -4,13 +4,38 @@
 // ---------------------------------------------------------------
 function shared(mat) { mat.userData.shared = true; return mat; }
 
+// Wind uniform shared by every material that sways (grass blades, flower
+// stems); main.js writes .value each frame instead of per-material lookups
+export const windUniform = { value: 0 };
+
+function windSway(mat, strength) {
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uTime = windUniform;
+    shader.uniforms.uStrength = { value: strength };
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', `#include <common>
+        uniform float uTime;
+        uniform float uStrength;`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        {
+          float bend = clamp(position.y, 0.0, 2.0) * uStrength;
+          vec4 wpos = instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+          float phase = wpos.x * 0.35 + wpos.z * 0.31;
+          float sway = sin(uTime * 1.6 + phase) * 0.6 + sin(uTime * 3.1 + phase * 2.3) * 0.25;
+          transformed.x += sway * bend;
+          transformed.z += cos(uTime * 1.3 + phase) * bend * 0.4;
+        }`);
+  };
+  return mat;
+}
+
 export const MAT = {
   terrain: shared(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 })),
   coniferTrunk: shared(new THREE.MeshStandardMaterial({ color: 0x5a4331, roughness: 1 })),
   coniferLeaf: shared(new THREE.MeshStandardMaterial({ roughness: 1 })),
   broadTrunk: shared(new THREE.MeshStandardMaterial({ color: 0xc9c2ae, roughness: 0.95 })),
   broadCanopy: shared(new THREE.MeshStandardMaterial({ roughness: 1, flatShading: true })),
-  grass: shared(new THREE.MeshStandardMaterial({ roughness: 1 })),
+  grass: shared(windSway(new THREE.MeshStandardMaterial({ roughness: 1, side: THREE.DoubleSide }), 0.16)),
   fern: shared(new THREE.MeshStandardMaterial({ roughness: 1 })),
   flower: shared(new THREE.MeshStandardMaterial({ roughness: 0.8, side: THREE.DoubleSide })),
   flowerCenter: shared(new THREE.MeshStandardMaterial({ color: 0xf0c33c, roughness: 0.8 })),
@@ -30,6 +55,36 @@ export const MAT = {
     transparent: true, opacity: 0.55, depthWrite: false })),
 };
 
+// A slim, gently tapering blade with a few height segments (rather than a
+// spiky low-poly cone) so the wind shader can bow it into a soft curve
+function makeBladeGeometry() {
+  const SEGS = 4;
+  const HEIGHT = 1.1;
+  const WIDTH = 0.1;
+  const CURVE = 0.22; // forward lean baked into the rest pose
+  const positions = [];
+  const uvs = [];
+  const indices = [];
+  for (let i = 0; i <= SEGS; i++) {
+    const f = i / SEGS;
+    const y = f * HEIGHT;
+    const w = WIDTH * (1 - f * f) * 0.5; // quadratic taper to a point
+    const bow = CURVE * f * f;
+    positions.push(-w, y, bow, w, y, bow);
+    uvs.push(0, f, 1, f);
+    if (i < SEGS) {
+      const a = i * 2, b = a + 1, c = a + 2, d = a + 3;
+      indices.push(a, b, c, b, d, c);
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  return geo;
+}
+
 export const GEO = {};
 {
   GEO.coniferTrunk = new THREE.CylinderGeometry(0.22, 0.42, 6, 7);
@@ -44,8 +99,7 @@ export const GEO = {};
   GEO.broadTrunk.translate(0, 2.3, 0);
   GEO.broadCanopy = new THREE.IcosahedronGeometry(2.4, 1);
   GEO.broadCanopy.translate(0, 5.6, 0);
-  GEO.blade = new THREE.ConeGeometry(0.16, 1.1, 3);
-  GEO.blade.translate(0, 0.55, 0);
+  GEO.blade = makeBladeGeometry();
   GEO.frond = new THREE.ConeGeometry(0.5, 1.6, 4);
   GEO.frond.translate(0, 0.8, 0);
   GEO.frond.scale(1, 1, 0.25);
