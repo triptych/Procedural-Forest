@@ -3,8 +3,9 @@
 // new ground is grown just before you step onto it
 // ---------------------------------------------------------------
 import { mulberry32, hash2, fbm, state as noiseState } from './noise.js';
-import { CHUNK, WATER, terrainHeight, terrainSlope, forestDensity } from './terrain.js';
+import { CHUNK, WATER, terrainHeight, terrainSlope, forestDensity, pathAmount } from './terrain.js';
 import { MAT, GEO, withColors, _m, _p, _q, _q2, _s, _e, _c } from './materials.js';
+import { buildAnimalsChunk, buildFishChunk, buildButterfliesChunk } from './animals.js';
 
 export const chunks = new Map();
 
@@ -30,6 +31,7 @@ function buildTerrainChunk(group, ox, oz, chunk) {
   const dirt = new THREE.Color(0x5b4a33);
   const rock = new THREE.Color(0x6f7268);
   const sand = new THREE.Color(0x8d7c55);
+  const path = new THREE.Color(0x8a7350);
   const tmp = new THREE.Color();
   const ne = 0.9;
   let minH = Infinity;
@@ -54,6 +56,8 @@ function buildTerrainChunk(group, ox, oz, chunk) {
     if (slope > 0.45) tmp.lerp(rock, Math.min(1, (slope - 0.45) * 2.2));
     else if (mottle < 0.38) tmp.lerp(dirt, 0.5);
     if (h < WATER + 1.4) tmp.lerp(sand, Math.min(1, (WATER + 1.4 - h) * 0.7));
+    const onPath = pathAmount(x, z);
+    if (onPath > 0 && h > WATER + 0.5) tmp.lerp(path, Math.min(1, onPath * 3));
     tmp.multiplyScalar(0.9 + hash2(Math.round(x * 10), Math.round(z * 10)) * 0.2);
     colors[i * 3] = tmp.r;
     colors[i * 3 + 1] = tmp.g;
@@ -79,6 +83,7 @@ function buildTreesChunk(group, ox, oz, rng, nearSite) {
     const x = ox + rng() * CHUNK, z = oz + rng() * CHUNK;
     if (forestDensity(x, z) < 0.42) continue;
     if (terrainSlope(x, z) > 0.85) continue;
+    if (pathAmount(x, z) > 0.15) continue;
     const h = terrainHeight(x, z);
     if (h < WATER + 0.8) continue;
     if (nearSite(x, z, 3)) continue;
@@ -115,6 +120,7 @@ function buildTreesChunk(group, ox, oz, rng, nearSite) {
     const d = forestDensity(x, z);
     if (d < 0.30 || d > 0.55) continue;
     if (terrainSlope(x, z) > 0.7) continue;
+    if (pathAmount(x, z) > 0.15) continue;
     const h = terrainHeight(x, z);
     if (h < WATER + 0.8) continue;
     if (nearSite(x, z, 0)) continue;
@@ -150,6 +156,7 @@ function buildUndergrowthChunk(group, ox, oz, rng) {
   for (let a = 0; a < G * 4 && i < G; a++) {
     const x = ox + rng() * CHUNK, z = oz + rng() * CHUNK;
     if (terrainSlope(x, z) > 0.75) continue;
+    if (pathAmount(x, z) > 0.1) continue;
     const h = terrainHeight(x, z);
     if (h < WATER + 0.3) continue;
     _e.set((rng() - 0.5) * 0.5, rng() * Math.PI * 2, (rng() - 0.5) * 0.5);
@@ -186,6 +193,66 @@ function buildUndergrowthChunk(group, ox, oz, rng) {
   }
   ferns.count = f;
   group.add(ferns);
+
+  return buildFlowersChunk(group, ox, oz, rng);
+}
+
+const FLOWER_HUES = [0xd94f6b, 0xe0d24a, 0xdedbe8, 0x9a6fd8, 0xe08a3c];
+
+function buildFlowersChunk(group, ox, oz, rng) {
+  const N = 70;
+  const stems = withColors(new THREE.InstancedMesh(GEO.flowerStem, MAT.grass, N));
+  const petalsA = withColors(new THREE.InstancedMesh(GEO.flowerPetals, MAT.flower, N));
+  const petalsB = withColors(new THREE.InstancedMesh(GEO.flowerPetals, MAT.flower, N));
+  const centers = new THREE.InstancedMesh(GEO.flowerCenter, MAT.flowerCenter, N);
+  const stemC = new THREE.Color(0x4a7a35);
+  const spots = [];
+  let n = 0;
+  for (let a = 0; a < N * 6 && n < N; a++) {
+    const x = ox + rng() * CHUNK, z = oz + rng() * CHUNK;
+    if (forestDensity(x, z) > 0.55) continue;
+    if (terrainSlope(x, z) > 0.5) continue;
+    if (pathAmount(x, z) > 0.1) continue;
+    const h = terrainHeight(x, z);
+    if (h < WATER + 0.4) continue;
+    spots.push({ x, z, h });
+
+    const s = 0.7 + rng() * 0.6;
+    const yaw = rng() * Math.PI * 2;
+    _e.set(0, yaw, 0);
+    _q.setFromEuler(_e);
+    _p.set(x, h, z);
+    _s.setScalar(s);
+    _m.compose(_p, _q, _s);
+    stems.setMatrixAt(n, _m);
+    stems.setColorAt(n, _c.copy(stemC).multiplyScalar(0.8 + rng() * 0.4));
+
+    const topY = h + 0.5 * s;
+    _e.set(-Math.PI / 2 + (rng() - 0.5) * 0.3, yaw, 0);
+    _q.setFromEuler(_e);
+    _p.set(x, topY, z);
+    _s.setScalar(s);
+    _m.compose(_p, _q, _s);
+    petalsA.setMatrixAt(n, _m);
+    _e.set(-Math.PI / 2 + (rng() - 0.5) * 0.3, yaw + Math.PI / 2, 0);
+    _q.setFromEuler(_e);
+    _m.compose(_p, _q, _s);
+    petalsB.setMatrixAt(n, _m);
+    const hue = FLOWER_HUES[Math.floor(rng() * FLOWER_HUES.length)];
+    _c.setHex(hue).multiplyScalar(0.85 + rng() * 0.3);
+    petalsA.setColorAt(n, _c);
+    petalsB.setColorAt(n, _c);
+
+    _p.set(x, topY + 0.02, z);
+    _s.setScalar(s);
+    _m.compose(_p, _q, _s);
+    centers.setMatrixAt(n, _m);
+
+    n++;
+  }
+  stems.count = n; petalsA.count = n; petalsB.count = n; centers.count = n;
+  group.add(stems, petalsA, petalsB, centers);
+  return spots;
 }
 
 function buildRocksChunk(group, ox, oz, rng) {
@@ -519,7 +586,10 @@ export function buildChunk(scene, cx, cz) {
   const rng = mulberry32(chunkSeed(cx, cz));
   const ox = cx * CHUNK, oz = cz * CHUNK;
   const group = new THREE.Group();
-  const chunk = { cx, cz, group, glows: [], water: null, waterBase: null, motes: null, moteBase: null, minH: 0 };
+  const chunk = {
+    cx, cz, group, glows: [], water: null, waterBase: null, motes: null, moteBase: null, minH: 0,
+    animals: null, fish: null, butterflies: null,
+  };
 
   // Roll for a ruin site, kept away from chunk borders so its own
   // clearing fully contains it
@@ -538,11 +608,16 @@ export function buildChunk(scene, cx, cz) {
 
   buildTerrainChunk(group, ox, oz, chunk);
   buildTreesChunk(group, ox, oz, rng, nearSite);
-  buildUndergrowthChunk(group, ox, oz, rng);
+  const flowerSpots = buildUndergrowthChunk(group, ox, oz, rng);
   buildRocksChunk(group, ox, oz, rng);
   if (sites.length) buildRuinsChunk(group, sites, rng, chunk);
-  if (chunk.minH < WATER + 1.0) buildWaterChunk(group, ox, oz, chunk);
+  if (chunk.minH < WATER + 1.0) {
+    buildWaterChunk(group, ox, oz, chunk);
+    buildFishChunk(group, ox, oz, rng, chunk);
+  }
   buildMotesChunk(group, ox, oz, rng, chunk);
+  buildAnimalsChunk(group, ox, oz, rng, chunk);
+  buildButterfliesChunk(group, flowerSpots, rng, chunk);
 
   scene.add(group);
   chunks.set(key, chunk);

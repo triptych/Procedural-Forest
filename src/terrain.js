@@ -29,3 +29,12 @@ export function terrainSlope(x, z) {
 export function forestDensity(x, z) {
   return fbm(x / SCALE * 6 + 91.7, z / SCALE * 6 + 43.1, 4);
 }
+
+// Winding dirt paths: a ridged noise field: values near zero trace a
+// wandering network of thin lines across the whole world
+export function pathAmount(x, z) {
+  const nx = x / SCALE, nz = z / SCALE;
+  const n = fbm(nx * 3 + 511.3, nz * 3 + 271.9, 3);
+  const ridge = 1 - Math.abs(n - 0.5) * 2;
+  return Math.max(0, (ridge - 0.86) / 0.14);
+}

@@ -2,6 +2,7 @@ import { state as noiseState } from './noise.js';
 import { CHUNK, WATER, terrainHeight } from './terrain.js';
 import { buildChunk, updateChunks, disposeAllChunks, chunks } from './chunks.js';
 import { createSky } from './sky.js';
+import { updateAnimals, updateFish, updateButterflies } from './animals.js';
 import {
   EYE, walker, view, isCoarsePointer, setupKeyboardMouse, setupTouch, stepWalker,
 } from './controls.js';
@@ -120,6 +121,9 @@ function animate() {
 
   sky.updateClouds(dt, walker);
   sky.updateBirds(t, walker);
+  updateAnimals(dt, t, chunks, walker);
+  updateFish(dt, t, chunks, walker);
+  updateButterflies(dt, t, chunks);
 
   renderer.render(scene, camera);
 }

@@ -12,6 +12,13 @@ export const MAT = {
   broadCanopy: shared(new THREE.MeshStandardMaterial({ roughness: 1, flatShading: true })),
   grass: shared(new THREE.MeshStandardMaterial({ roughness: 1 })),
   fern: shared(new THREE.MeshStandardMaterial({ roughness: 1 })),
+  flower: shared(new THREE.MeshStandardMaterial({ roughness: 0.8, side: THREE.DoubleSide })),
+  flowerCenter: shared(new THREE.MeshStandardMaterial({ color: 0xf0c33c, roughness: 0.8 })),
+  animalFur: shared(new THREE.MeshStandardMaterial({ roughness: 1 })),
+  fish: shared(new THREE.MeshStandardMaterial({ roughness: 0.4, metalness: 0.2 })),
+  butterflyWing: shared(new THREE.MeshStandardMaterial({
+    roughness: 0.6, side: THREE.DoubleSide, transparent: true, opacity: 0.92 })),
+  butterflyBody: shared(new THREE.MeshStandardMaterial({ color: 0x2b2318, roughness: 0.8 })),
   rock: shared(new THREE.MeshStandardMaterial({ roughness: 0.95, flatShading: true })),
   stone: shared(new THREE.MeshStandardMaterial({ roughness: 0.95, flatShading: true })),
   rune: shared(new THREE.MeshStandardMaterial({
@@ -45,6 +52,37 @@ export const GEO = {};
   GEO.rock = new THREE.DodecahedronGeometry(1, 0);
   GEO.boulder = new THREE.DodecahedronGeometry(1, 1);
   GEO.pebble = new THREE.DodecahedronGeometry(0.28, 0);
+  GEO.flowerPetals = new THREE.PlaneGeometry(0.5, 0.5, 1, 1);
+  GEO.flowerPetals.translate(0, 0.5, 0);
+  GEO.flowerCenter = new THREE.SphereGeometry(0.07, 6, 5);
+  GEO.flowerStem = new THREE.CylinderGeometry(0.015, 0.02, 0.5, 4);
+  GEO.flowerStem.translate(0, 0.25, 0);
+
+  GEO.rabbitBody = new THREE.SphereGeometry(0.16, 8, 6);
+  GEO.rabbitBody.scale(1, 0.85, 1.3);
+  GEO.rabbitHead = new THREE.SphereGeometry(0.1, 8, 6);
+  GEO.rabbitEarL = new THREE.ConeGeometry(0.028, 0.16, 5);
+  GEO.rabbitEarR = GEO.rabbitEarL.clone();
+  GEO.rabbitTail = new THREE.SphereGeometry(0.05, 6, 5);
+
+  GEO.deerBody = new THREE.SphereGeometry(0.34, 10, 8);
+  GEO.deerBody.scale(1, 0.8, 1.7);
+  GEO.deerHead = new THREE.ConeGeometry(0.14, 0.42, 6);
+  GEO.deerHead.rotateX(-Math.PI / 2.4);
+  GEO.deerLeg = new THREE.CylinderGeometry(0.035, 0.045, 0.62, 5);
+  GEO.deerEarL = new THREE.ConeGeometry(0.05, 0.14, 4);
+  GEO.deerEarR = GEO.deerEarL.clone();
+
+  GEO.fishBody = new THREE.SphereGeometry(0.11, 8, 6);
+  GEO.fishBody.scale(1, 0.7, 2.1);
+  GEO.fishTail = new THREE.ConeGeometry(0.09, 0.16, 4);
+  GEO.fishTail.rotateX(Math.PI / 2);
+
+  GEO.butterflyBody = new THREE.CylinderGeometry(0.012, 0.012, 0.07, 5);
+  GEO.butterflyWingL = new THREE.PlaneGeometry(0.09, 0.07, 1, 1);
+  GEO.butterflyWingL.translate(0.045, 0, 0);
+  GEO.butterflyWingR = GEO.butterflyWingL.clone();
+
   GEO.block = new THREE.BoxGeometry(1, 1, 1);
   GEO.drum = new THREE.CylinderGeometry(0.55, 0.62, 0.8, 10);
   GEO.shaft = new THREE.CylinderGeometry(0.42, 0.95, 9, 4);
